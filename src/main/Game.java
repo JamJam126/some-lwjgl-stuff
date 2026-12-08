@@ -18,7 +18,6 @@ import entities.ore.Ore;
 import input.MouseHandler;
 import items.Inventory;
 import items.ItemDefinition;
-import items.Items;
 import renderEngine.DisplayManager;
 import renderEngine.Loader;
 import renderEngine.Renderer;
@@ -28,7 +27,7 @@ import tile.MachineGrid;
 import tile.TileManager;
 import tile.TilePosition;
 import toolbox.MousePicker;
-import ui.BuildMenu;
+import ui.InventoryScreen;
 import ui.UIRenderer;
 
 public class Game {
@@ -38,6 +37,7 @@ public class Game {
 	private static final Vector4f PANEL_COLOUR = new Vector4f(0, 0, 0, 0.5f);
 	private static final Vector4f MONEY_COLOUR = new Vector4f(1, 0.85f, 0.3f, 1);
 	private static final Vector4f SELECTED_COLOUR = new Vector4f(1, 1, 0, 0.4f);
+	private static final Vector4f WHITE_COLOUR = new Vector4f(1, 1, 1, 1f); 
 	private static final Vector4f CAN_PLACE = new Vector4f(0, 1, 0, 0.4f);
 	private static final Vector4f CANT_PLACE = new Vector4f(1, 0, 0, 0.4f);
 	private static final Vector3f NO_TINT = new Vector3f(1, 1, 1);
@@ -70,7 +70,7 @@ public class Game {
 	private final DebugRenderer debugRenderer;
 	private final MousePicker mousePicker;
 	private final TileHighlight tileHighlight;
-	private final BuildMenu buildMenu = new BuildMenu();
+	private final InventoryScreen inventoryScreen = new InventoryScreen();
 
 	public Game() {
 		DisplayManager.createDisplay();
@@ -122,20 +122,28 @@ public class Game {
 
 	private void update() {
 		if (wasKeyPressed(GLFW.GLFW_KEY_F3)) debug = !debug;
-		if (wasKeyPressed(GLFW.GLFW_KEY_R))  currentRotation = (currentRotation + 90) % 360;
+		if (wasKeyPressed(GLFW.GLFW_KEY_E)) inventoryScreen.toggle();
+		if (wasKeyPressed(GLFW.GLFW_KEY_R)) currentRotation = (currentRotation + 90) % 360;
 		if (wasKeyPressed(GLFW.GLFW_KEY_X) && selectedTile != null) {
 			machinePlacer.remove(selectedTile.col(), selectedTile.row());
 			selectedTile = null;
 		}
 		
 		handleHover();
+		if (MouseHandler.wasRightClicked() && inventoryScreen.isOpen()) {
+			ItemDefinition slot = inventoryScreen.getSlotAt(inventory, MouseHandler.getX(), MouseHandler.getY());
+
+			// FOR NOW JUST SELL ITEM WITHOUT WARNING OR POPUPS
+			if (slot != null && inventory.take(slot)) money += slot.price() / 2;
+		}
 		
 		if (MouseHandler.wasLeftClicked()) {
-			ItemDefinition button = buildMenu.getButtonAt(MouseHandler.getX(), MouseHandler.getY());
+			ItemDefinition slot = inventoryScreen.getSlotAt(inventory, MouseHandler.getX(), MouseHandler.getY());
 
-			if (button != null) {
-				selectedType = button; // the menu gets the click, not the tile behind it
+			if (slot != null) {
+				selectedType = slot; // the inventory gets the click, not the tile behind it
 				selectedTile = null;
+				inventoryScreen.close();
 
 			} else if (hoveredTile == null) {
 				selectedTile = null; // clicked off the map
@@ -151,16 +159,10 @@ public class Game {
 			}
 		}
 
-		// Key 1 picks the first item in Items.ALL, key 2 the second, and so on (up to 9)
-		for (int i = 0; i < Math.min(Items.ALL.size(), 9); i++) {
-			if (GLFW.glfwGetKey(DisplayManager.getWindow(), GLFW.GLFW_KEY_1 + i) == GLFW.GLFW_PRESS) {
-				selectedTile = null;
-				selectedType = Items.ALL.get(i);
-			}
-		}
 		if (GLFW.glfwGetKey(DisplayManager.getWindow(), GLFW.GLFW_KEY_ESCAPE) == GLFW.GLFW_PRESS) {
 			selectedType = null;
 			selectedTile = null;
+			inventoryScreen.close();
 		}
 
 		camera.move();
@@ -179,8 +181,8 @@ public class Game {
 	}
 
 	private void handleHover() {
-		if (buildMenu.getButtonAt(MouseHandler.getX(), MouseHandler.getY()) != null) {
-			hoveredTile = null; // no tile highlight under the menu
+		if (inventoryScreen.isOpen()) {
+			hoveredTile = null;
 			return;
 		}
 
@@ -243,8 +245,22 @@ public class Game {
 		String moneyText = "$" + money;
 		uiRenderer.drawRect(12, 12, uiRenderer.getTextWidth(moneyText, 32) + 24, 48, PANEL_COLOUR);
 		uiRenderer.drawText(moneyText, 24, 20, 32, MONEY_COLOUR);
+		
+		if (selectedType != null) {
+			String placingText = "Placing: " + selectedType.name() + " (x" + inventory.getCount(selectedType) + ")";
+			float boxWidth = uiRenderer.getTextWidth(placingText, 32) + 24;
+			float boxHeight = 48;
+			float boxX = (DisplayManager.getWidth() - boxWidth) / 2;
+			float boxY = DisplayManager.getHeight() - 30 - boxHeight;
+			
+			uiRenderer.drawRect(boxX, boxY, boxWidth, boxHeight, PANEL_COLOUR);
+			uiRenderer.drawText(placingText, boxX + 12, boxY + 8, 32, WHITE_COLOUR);
+		}
 
-		buildMenu.render(uiRenderer, inventory, selectedType, MouseHandler.getX(), MouseHandler.getY());
+		if (inventoryScreen.isOpen()) {
+			inventoryScreen.render(uiRenderer, inventory, selectedType, MouseHandler.getX(), MouseHandler.getY());
+		}
+
 		uiRenderer.end();
 	}
 

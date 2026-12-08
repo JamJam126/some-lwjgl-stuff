@@ -1,6 +1,8 @@
 package items;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 public class Inventory {
@@ -21,5 +23,16 @@ public class Inventory {
 			
 		counts.put(item, getCount(item) - 1);
 		return true;
+	}
+
+	public List<ItemDefinition> getOwnedItems() {
+		List<ItemDefinition> items = new ArrayList<>();
+		for (Map.Entry<ItemDefinition, Integer> entry : counts.entrySet()) {
+			if (entry.getValue() > 0) {
+				items.add(entry.getKey());
+			}
+		}
+
+		return items;
 	}
 }
