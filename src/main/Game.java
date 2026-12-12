@@ -28,6 +28,7 @@ import tile.TileManager;
 import tile.TilePosition;
 import toolbox.MousePicker;
 import ui.InventoryScreen;
+import ui.ShopScreen;
 import ui.UIRenderer;
 
 public class Game {
@@ -71,6 +72,7 @@ public class Game {
 	private final MousePicker mousePicker;
 	private final TileHighlight tileHighlight;
 	private final InventoryScreen inventoryScreen = new InventoryScreen();
+	private final ShopScreen shopScreen = new ShopScreen();
 
 	public Game() {
 		DisplayManager.createDisplay();
@@ -122,7 +124,14 @@ public class Game {
 
 	private void update() {
 		if (wasKeyPressed(GLFW.GLFW_KEY_F3)) debug = !debug;
-		if (wasKeyPressed(GLFW.GLFW_KEY_E)) inventoryScreen.toggle();
+		if (wasKeyPressed(GLFW.GLFW_KEY_E)) {
+			shopScreen.close();
+			inventoryScreen.toggle();
+		}
+		if (wasKeyPressed(GLFW.GLFW_KEY_B)) {
+			inventoryScreen.close();
+			shopScreen.toggle();
+		}
 		if (wasKeyPressed(GLFW.GLFW_KEY_R)) currentRotation = (currentRotation + 90) % 360;
 		if (wasKeyPressed(GLFW.GLFW_KEY_X) && selectedTile != null) {
 			machinePlacer.remove(selectedTile.col(), selectedTile.row());
@@ -139,6 +148,17 @@ public class Game {
 		
 		if (MouseHandler.wasLeftClicked()) {
 			ItemDefinition slot = inventoryScreen.getSlotAt(inventory, MouseHandler.getX(), MouseHandler.getY());
+			ItemDefinition shopSlot = shopScreen.getSlotAt(MouseHandler.getX(), MouseHandler.getY());
+
+			if (shopSlot != null && shopScreen.isOpen()) {
+				int price = shopSlot.price();
+				if (money < price) {
+					System.out.println("Cannot afford this item");
+				} else {
+					money -= price;
+					inventory.add(shopSlot, 1);
+				}
+			}
 
 			if (slot != null) {
 				selectedType = slot; // the inventory gets the click, not the tile behind it
@@ -163,6 +183,7 @@ public class Game {
 			selectedType = null;
 			selectedTile = null;
 			inventoryScreen.close();
+			shopScreen.close();
 		}
 
 		camera.move();
@@ -181,7 +202,7 @@ public class Game {
 	}
 
 	private void handleHover() {
-		if (inventoryScreen.isOpen()) {
+		if (inventoryScreen.isOpen() || shopScreen.isOpen()) {
 			hoveredTile = null;
 			return;
 		}
@@ -259,6 +280,10 @@ public class Game {
 
 		if (inventoryScreen.isOpen()) {
 			inventoryScreen.render(uiRenderer, inventory, selectedType, MouseHandler.getX(), MouseHandler.getY());
+		}
+
+		if (shopScreen.isOpen()) {
+			shopScreen.render(uiRenderer, inventory, money, MouseHandler.getX(), MouseHandler.getY());
 		}
 
 		uiRenderer.end();
